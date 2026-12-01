@@ -1,0 +1,38 @@
+name: TripSphere CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: tripsphere
+          POSTGRES_USER: tripsphere
+          POSTGRES_PASSWORD: tripsphere
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tripsphere"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm test --workspace=@tripsphere/api
+      - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pricing/requirements.txt
+      - run: python -m pip install -r pricing/requirements.txt
+      - run: python -m pytest pricing/test_app.py -v
